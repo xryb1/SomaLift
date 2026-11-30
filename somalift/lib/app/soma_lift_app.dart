@@ -10,6 +10,7 @@ class SomaLiftApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'SomaLift',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.blueGrey, useMaterial3: true),
       home: const HomeScreen(),
     );
