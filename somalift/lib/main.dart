@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import 'app/soma_lift_app.dart';
+import 'package:somalift/app/soma_lift_app.dart';
 
 void main() {
   runApp(const SomaLiftApp());

@@ -1,5 +1,7 @@
 # Miscellaneous
 /secret
+/build logs
+/.agents
 *.class
 *.lock
 *.log
