@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/local_storage_service.dart';
+import '../exercises/body_anatomy_widget.dart';
+import '../exercises/muscle_map.dart';
 import 'recovery_checkin_model.dart';
 
 /// Displays and logs daily somatic recovery check-ins.
@@ -31,6 +33,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
   Future<void> _openCheckInDialog() async {
     int energy = 3;
     int soreness = 3;
+    final Set<String> soreMuscles = {};
 
     final RecoveryCheckIn? created = await showDialog<RecoveryCheckIn>(
       context: context,
@@ -39,22 +42,37 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
           builder: (BuildContext context, StateSetter setDialogState) {
             return AlertDialog(
               title: const Text('Daily Check-In'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('ENERGY LEVEL'),
-                  _ratingRow(
-                    value: energy,
-                    onChanged: (int v) => setDialogState(() => energy = v),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('SORENESS LEVEL'),
-                  _ratingRow(
-                    value: soreness,
-                    onChanged: (int v) => setDialogState(() => soreness = v),
-                  ),
-                ],
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('ENERGY LEVEL'),
+                    _ratingRow(
+                      value: energy,
+                      onChanged: (int v) => setDialogState(() => energy = v),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('SORENESS LEVEL'),
+                    _ratingRow(
+                      value: soreness,
+                      onChanged: (int v) => setDialogState(() => soreness = v),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('SORE MUSCLES (TAP TO MARK)'),
+                    const SizedBox(height: 8),
+                    BodyAnatomyWidget(
+                      primaryMuscles: soreMuscles,
+                      onTap: (String muscleId) {
+                        setDialogState(() {
+                          if (!soreMuscles.add(muscleId)) {
+                            soreMuscles.remove(muscleId);
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -68,6 +86,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                         date: DateTime.now(),
                         energyLevel: energy,
                         sorenessLevel: soreness,
+                        soreMuscles: soreMuscles.toList(),
                       ),
                     );
                   },
@@ -127,6 +146,15 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
     );
   }
 
+  Future<void> _deleteCheckIn(int index) async {
+    final List<RecoveryCheckIn> updated = List<RecoveryCheckIn>.from(_checkIns)
+      ..removeAt(index);
+    await _storage.saveCheckIns(updated);
+    setState(() {
+      _checkIns = updated;
+    });
+  }
+
   String _formatDate(DateTime date) {
     final String month = date.month.toString().padLeft(2, '0');
     final String day = date.day.toString().padLeft(2, '0');
@@ -184,7 +212,8 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                   )
                 : ListView.separated(
                     itemCount: _checkIns.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (BuildContext context, int index) =>
+                        const SizedBox(height: 8),
                     itemBuilder: (BuildContext context, int index) {
                       final RecoveryCheckIn checkIn = _checkIns[index];
                       return Container(
@@ -194,15 +223,16 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                           border: Border.all(color: colors.outline),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _formatDate(checkIn.date),
-                              style: text.bodySmall,
-                            ),
                             Row(
                               children: [
+                                Text(
+                                  _formatDate(checkIn.date),
+                                  style: text.bodySmall,
+                                ),
+                                const Spacer(),
                                 Text(
                                   'E ${checkIn.energyLevel}/5',
                                   style: TextStyle(
@@ -220,8 +250,24 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                                     color: colors.error,
                                   ),
                                 ),
+                                const SizedBox(width: 12),
+                                GestureDetector(
+                                  onTap: () => _deleteCheckIn(index),
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: colors.error,
+                                  ),
+                                ),
                               ],
                             ),
+                            if (checkIn.soreMuscles.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Sore: ${checkIn.soreMuscles.map(MuscleMap.label).join(', ')}',
+                                style: text.bodySmall,
+                              ),
+                            ],
                           ],
                         ),
                       );

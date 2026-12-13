@@ -15,11 +15,21 @@ class WorkoutsScreen extends StatefulWidget {
 class _WorkoutsScreenState extends State<WorkoutsScreen> {
   final LocalStorageService _storage = const LocalStorageService();
   List<Workout> _workouts = [];
+  Map<String, double> _prs = {};
+
+  /// The four lifts we track PRs for.
+  static const List<String> _prLifts = [
+    'Snatch',
+    'Clean & Jerk',
+    'Front Squat',
+    'Back Squat',
+  ];
 
   @override
   void initState() {
     super.initState();
     _loadWorkouts();
+    _loadPRs();
   }
 
   Future<void> _loadWorkouts() async {
@@ -29,58 +39,28 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
     });
   }
 
-  Future<void> _openLogWorkoutDialog() async {
-    final titleController = TextEditingController();
-    final exerciseController = TextEditingController();
-    final setsController = TextEditingController(text: '5');
-    final repsController = TextEditingController(text: '3');
+  Future<void> _loadPRs() async {
+    final Map<String, double> loaded = await _storage.loadPRs();
+    setState(() {
+      _prs = loaded;
+    });
+  }
 
-    final Workout? created = await showDialog<Workout>(
+  Future<void> _editPR(String lift) async {
+    final controller = TextEditingController(
+      text: _prs[lift]?.toString() ?? '',
+    );
+    final double? result = await showDialog<double>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Log Workout'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'TITLE',
-                    hintText: 'e.g. Snatch Session',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: exerciseController,
-                  decoration: const InputDecoration(
-                    labelText: 'EXERCISE',
-                    hintText: 'e.g. Snatch',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: setsController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'SETS'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: repsController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'REPS'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          title: Text('$lift 1RM'),
+          content: TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'WEIGHT (kg)',
+              hintText: 'e.g. 100',
             ),
           ),
           actions: [
@@ -90,34 +70,125 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                final String title = titleController.text.trim();
-                final String exerciseName = exerciseController.text.trim();
-                if (title.isEmpty) {
-                  return;
-                }
-                final int sets = int.tryParse(setsController.text) ?? 5;
-                final int reps = int.tryParse(repsController.text) ?? 3;
-                final List<WorkoutExercise> exercises = exerciseName.isEmpty
-                    ? []
-                    : [
-                        WorkoutExercise(
-                          name: exerciseName,
-                          sets: sets,
-                          reps: reps,
-                        ),
-                      ];
-                Navigator.of(context).pop(
-                  Workout(
-                    id: DateTime.now().millisecondsSinceEpoch.toString(),
-                    title: title,
-                    date: DateTime.now(),
-                    exercises: exercises,
-                  ),
-                );
+                final double? value = double.tryParse(controller.text.trim());
+                Navigator.of(context).pop(value);
               },
               child: const Text('Save'),
             ),
           ],
+        );
+      },
+    );
+    if (result != null) {
+      _prs[lift] = result;
+      await _storage.savePRs(_prs);
+      setState(() {});
+    }
+  }
+
+  Future<void> _openLogWorkoutDialog() async {
+    final titleController = TextEditingController();
+    final List<WorkoutExercise> exercises = [];
+
+    final Workout? created = await showDialog<Workout>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setDialogState) {
+            return AlertDialog(
+              title: const Text('Log Workout'),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: titleController,
+                        decoration: const InputDecoration(
+                          labelText: 'TITLE',
+                          hintText: 'e.g. Snatch Session',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ...exercises.asMap().entries.map((entry) {
+                        final int i = entry.key;
+                        final WorkoutExercise ex = entry.value;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${ex.name} ${ex.sets}x${ex.reps}'
+                                    '${ex.weight != null ? " ${ex.weight}kg" : ""}'
+                                    '${ex.percent1RM != null ? " @${ex.percent1RM}%" : ""}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () {
+                                    setDialogState(() {
+                                      exercises.removeAt(i);
+                                    });
+                                  },
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 4),
+                      _AddExerciseForm(
+                        onAdd: (WorkoutExercise ex) {
+                          setDialogState(() {
+                            exercises.add(ex);
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    final String title = titleController.text.trim();
+                    if (title.isEmpty) return;
+                    Navigator.of(context).pop(
+                      Workout(
+                        id: DateTime.now().millisecondsSinceEpoch.toString(),
+                        title: title,
+                        date: DateTime.now(),
+                        exercises: exercises,
+                      ),
+                    );
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -129,6 +200,15 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
         _workouts = updated;
       });
     }
+  }
+
+  Future<void> _deleteWorkout(int index) async {
+    final List<Workout> updated = List<Workout>.from(_workouts)
+      ..removeAt(index);
+    await _storage.saveWorkouts(updated);
+    setState(() {
+      _workouts = updated;
+    });
   }
 
   String _formatDate(DateTime date) {
@@ -158,6 +238,44 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
             ],
           ),
           const SizedBox(height: 16),
+          // ── 1RM / PR Section ──
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border.all(color: colors.outline),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Personal Records (1RM)',
+                  style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: _prLifts.map((String lift) {
+                    final double? pr = _prs[lift];
+                    return GestureDetector(
+                      onTap: () => _editPR(lift),
+                      child: Text(
+                        '$lift: ${pr != null ? "${pr}kg" : "–"}',
+                        style: text.bodySmall?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           Expanded(
             child: _workouts.isEmpty
                 ? Container(
@@ -188,12 +306,10 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
                   )
                 : ListView.separated(
                     itemCount: _workouts.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (BuildContext context, int index) =>
+                        const SizedBox(height: 8),
                     itemBuilder: (BuildContext context, int index) {
                       final Workout workout = _workouts[index];
-                      final String summary = workout.exercises.isEmpty
-                          ? _formatDate(workout.date)
-                          : '${_formatDate(workout.date)} · ${workout.exercises.first.name} (${workout.exercises.first.sets}x${workout.exercises.first.reps})';
                       return Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -204,14 +320,49 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              workout.title,
-                              style: text.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    workout.title,
+                                    style: text.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  _formatDate(workout.date),
+                                  style: text.bodySmall,
+                                ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () => _deleteWorkout(index),
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: colors.error,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(summary, style: text.bodySmall),
+                            if (workout.exercises.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              ...workout.exercises.map((WorkoutExercise ex) {
+                                String line =
+                                    '${ex.name} (${ex.sets}x${ex.reps})';
+                                if (ex.weight != null) {
+                                  line += ' ${ex.weight}kg';
+                                }
+                                if (ex.percent1RM != null) {
+                                  line += ' @${ex.percent1RM}%';
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(line, style: text.bodySmall),
+                                );
+                              }),
+                            ],
                           ],
                         ),
                       );
@@ -220,6 +371,115 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Inline form to add one exercise entry at a time.
+class _AddExerciseForm extends StatefulWidget {
+  const _AddExerciseForm({required this.onAdd});
+
+  final ValueChanged<WorkoutExercise> onAdd;
+
+  @override
+  State<_AddExerciseForm> createState() => _AddExerciseFormState();
+}
+
+class _AddExerciseFormState extends State<_AddExerciseForm> {
+  final _nameCtrl = TextEditingController();
+  final _setsCtrl = TextEditingController(text: '5');
+  final _repsCtrl = TextEditingController(text: '3');
+  final _weightCtrl = TextEditingController();
+  final _percentCtrl = TextEditingController();
+
+  void _add() {
+    final String name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    widget.onAdd(
+      WorkoutExercise(
+        name: name,
+        sets: int.tryParse(_setsCtrl.text) ?? 5,
+        reps: int.tryParse(_repsCtrl.text) ?? 3,
+        weight: double.tryParse(_weightCtrl.text.trim()),
+        percent1RM: double.tryParse(_percentCtrl.text.trim()),
+      ),
+    );
+    _nameCtrl.clear();
+    _weightCtrl.clear();
+    _percentCtrl.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _nameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'EXERCISE',
+            hintText: 'e.g. Snatch',
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _setsCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'SETS'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _repsCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'REPS'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _weightCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'WEIGHT (kg)',
+                  hintText: 'e.g. 80',
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _percentCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: '% 1RM',
+                  hintText: 'e.g. 75',
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _add,
+            child: const Text('+ Add Exercise'),
+          ),
+        ),
+      ],
     );
   }
 }

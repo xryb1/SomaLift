@@ -11,6 +11,7 @@ class LocalStorageService {
 
   static const String _workoutsKey = 'workouts';
   static const String _checkInsKey = 'check_ins';
+  static const String _prKey = 'personal_records';
 
   // ── Workouts ──────────────────────────────────────────────
 
@@ -52,6 +53,27 @@ class LocalStorageService {
     return encoded.map(RecoveryCheckIn.fromStorageString).toList();
   }
 
+  // ── Personal Records (1RM) ─────────────────────────────────
+
+  /// Save 1RM personal records as a map of exercise name to weight in kg.
+  Future<void> savePRs(Map<String, double> prs) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String encoded = jsonEncode(prs);
+    await prefs.setString(_prKey, encoded);
+  }
+
+  /// Load 1RM personal records.
+  Future<Map<String, double>> loadPRs() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? raw = prefs.getString(_prKey);
+    if (raw == null) return {};
+    final Map<String, dynamic> decoded =
+        jsonDecode(raw) as Map<String, dynamic>;
+    return decoded.map(
+      (String key, dynamic value) => MapEntry(key, (value as num).toDouble()),
+    );
+  }
+
   // ── Encoding helpers ──────────────────────────────────────
 
   String _encodeWorkout(Workout workout) {
@@ -65,6 +87,8 @@ class LocalStorageService {
               'name': e.name,
               'sets': e.sets,
               'reps': e.reps,
+              'weight': e.weight,
+              'percent1RM': e.percent1RM,
             },
           )
           .toList(),
@@ -85,6 +109,8 @@ class LocalStorageService {
               name: e['name'] as String,
               sets: e['sets'] as int,
               reps: e['reps'] as int,
+              weight: (e['weight'] as num?)?.toDouble(),
+              percent1RM: (e['percent1RM'] as num?)?.toDouble(),
             ),
           )
           .toList(),

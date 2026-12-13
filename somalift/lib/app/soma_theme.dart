@@ -6,30 +6,30 @@ import 'package:flutter/material.dart';
 class SomaColors {
   SomaColors._();
 
-  // ── Dark (Void Space) ──────────────────────────────────────────────────
-  static const Color darkBackground = Color(0xFF0D1117);
-  static const Color darkSurface = Color(0xFF161B22);
-  static const Color darkBorder = Color(0xFF21262D);
-  static const Color darkBorderSubtle = Color(0xFF30363D);
-  static const Color darkOnSurface = Color(0xFFC9D1D9);
-  static const Color darkOnBackground = Color(0xFFF0F6FC);
-  static const Color darkMuted = Color(0xFF8B949E);
-  static const Color darkAccent = Color(0xFF58A6FF);
-  static const Color darkAccentFg = Color(0xFF0D1117);
-  static const Color darkPositive = Color(0xFF56D364);
-  static const Color darkWarning = Color(0xFFE3B341);
-  static const Color darkDanger = Color(0xFFF78166);
-  static const Color darkInputBg = Color(0xFF0D1117);
+  // ── Dark (Obsidian & Amber) ────────────────────────────────────────────
+  static const Color darkBackground = Color(0xFF0F1115);
+  static const Color darkSurface = Color(0xFF171A21);
+  static const Color darkBorder = Color(0xFF262A34);
+  static const Color darkBorderSubtle = Color(0xFF323846);
+  static const Color darkOnSurface = Color(0xFFF3F4F6);
+  static const Color darkOnBackground = Color(0xFFF9FAFB);
+  static const Color darkMuted = Color(0xFF9CA3AF);
+  static const Color darkAccent = Color(0xFFF59E0B);
+  static const Color darkAccentFg = Color(0xFF0F1115);
+  static const Color darkPositive = Color(0xFF34D399);
+  static const Color darkWarning = Color(0xFFFBBF24);
+  static const Color darkDanger = Color(0xFFF87171);
+  static const Color darkInputBg = Color(0xFF0F1115);
 
-  // ── Light (Pearl Minimal) ──────────────────────────────────────────────
-  static const Color lightBackground = Color(0xFFF8F9FA);
+  // ── Light (Warm Paper & Amber) ─────────────────────────────────────────
+  static const Color lightBackground = Color(0xFFFAF8F5);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFE5E7EB);
-  static const Color lightBorderSubtle = Color(0xFFD1D5DB);
-  static const Color lightOnSurface = Color(0xFF212529);
-  static const Color lightOnBackground = Color(0xFF111827);
-  static const Color lightMuted = Color(0xFF6B7280);
-  static const Color lightAccent = Color(0xFF0066CC);
+  static const Color lightBorder = Color(0xFFE7E5E4);
+  static const Color lightBorderSubtle = Color(0xFFD6D3D1);
+  static const Color lightOnSurface = Color(0xFF1C1917);
+  static const Color lightOnBackground = Color(0xFF0C0A09);
+  static const Color lightMuted = Color(0xFF78716C);
+  static const Color lightAccent = Color(0xFFD97706);
   static const Color lightAccentFg = Color(0xFFFFFFFF);
   static const Color lightPositive = Color(0xFF16A34A);
   static const Color lightWarning = Color(0xFFD97706);
