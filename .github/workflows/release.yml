@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag (leave blank to auto-increment)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -46,9 +51,30 @@ jobs:
       - name: Package Web build
         run: zip -r ../somalift-web.zip build/web
 
+      - name: Resolve release tag
+        id: tag
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "value=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            echo "value=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            git fetch --tags --quiet
+            LATEST=$(git tag -l 'v*.*.*' --sort=-v:refname | head -n 1)
+            if [ -z "$LATEST" ]; then
+              echo "value=v1.0.0" >> "$GITHUB_OUTPUT"
+            else
+              BASE=${LATEST#v}
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE"
+              echo "value=v${MAJOR}.${MINOR}.$((PATCH + 1))" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.tag.outputs.value }}
           files: |
             somalift/build/app/outputs/flutter-apk/app-release.apk
             somalift-web.zip
