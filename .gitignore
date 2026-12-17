@@ -4,6 +4,7 @@
 /data
 /skills-lock.json
 /skills
+/.vscode
 /.agents
 /.adal
 /.aider-desk
