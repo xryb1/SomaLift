@@ -182,6 +182,41 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
             ],
           ),
           const SizedBox(height: 16),
+          if (_checkIns.length >= 2) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border.all(color: colors.outline),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Readiness Trend (Energy vs Soreness)',
+                    style: text.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 48,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _ReadinessTrendPainter(
+                        checkIns: _checkIns.take(10).toList().reversed.toList(),
+                        energyColor: colors.primary,
+                        sorenessColor: colors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Expanded(
             child: _checkIns.isEmpty
                 ? Container(
@@ -278,4 +313,51 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
       ),
     );
   }
+}
+
+class _ReadinessTrendPainter extends CustomPainter {
+  const _ReadinessTrendPainter({
+    required this.checkIns,
+    required this.energyColor,
+    required this.sorenessColor,
+  });
+
+  final List<RecoveryCheckIn> checkIns;
+  final Color energyColor;
+  final Color sorenessColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (checkIns.length < 2) return;
+    _drawLine(canvas, size, energyColor, (c) => c.energyLevel);
+    _drawLine(canvas, size, sorenessColor, (c) => c.sorenessLevel);
+  }
+
+  void _drawLine(
+    Canvas canvas,
+    Size size,
+    Color color,
+    int Function(RecoveryCheckIn) selector,
+  ) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final path = Path();
+    for (int i = 0; i < checkIns.length; i++) {
+      final double x = (i / (checkIns.length - 1)) * size.width;
+      final double y =
+          size.height - ((selector(checkIns[i]) - 1) / 4) * size.height;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ReadinessTrendPainter oldDelegate) =>
+      oldDelegate.checkIns != checkIns;
 }

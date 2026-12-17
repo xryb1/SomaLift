@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/local_storage_service.dart';
 import '../../shared/widgets/primary_button.dart';
+import 'lift_metrics.dart';
+import 'plate_calculator.dart';
 import 'workout_model.dart';
 
 /// Displays logged workout sessions and lets the user log a new one.
@@ -202,7 +205,23 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
     }
   }
 
+  Future<void> _copyLogsForAI() async {
+    HapticFeedback.lightImpact();
+    final checkIns = await _storage.loadCheckIns();
+    final String text = LiftMetrics.formatLogsForAI(
+      workouts: _workouts,
+      prs: _prs,
+      checkIns: checkIns,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Copied logs for AI check-in')),
+    );
+  }
+
   Future<void> _deleteWorkout(int index) async {
+    HapticFeedback.lightImpact();
     final List<Workout> updated = List<Workout>.from(_workouts)
       ..removeAt(index);
     await _storage.saveWorkouts(updated);
@@ -231,9 +250,23 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Workouts', style: text.headlineMedium),
-              PrimaryButton(
-                label: '+ Log Workout',
-                onPressed: _openLogWorkoutDialog,
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Copy logs for AI check-in',
+                    icon: const Icon(Icons.copy_all_outlined, size: 18),
+                    onPressed: _copyLogsForAI,
+                  ),
+                  TextButton(
+                    onPressed: () => showPlateCalculatorDialog(context),
+                    child: const Text('Plates'),
+                  ),
+                  const SizedBox(width: 4),
+                  PrimaryButton(
+                    label: '+ Log Workout',
+                    onPressed: _openLogWorkoutDialog,
+                  ),
+                ],
               ),
             ],
           ),
@@ -267,6 +300,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
                         style: text.bodySmall?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     );
@@ -353,13 +387,28 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
                                     '${ex.name} (${ex.sets}x${ex.reps})';
                                 if (ex.weight != null) {
                                   line += ' ${ex.weight}kg';
+                                  if (ex.reps > 1) {
+                                    final double e1rm = LiftMetrics.epley1RM(
+                                      ex.weight!,
+                                      ex.reps,
+                                    );
+                                    line +=
+                                        ' (e1RM ${e1rm.toStringAsFixed(1)}kg)';
+                                  }
                                 }
                                 if (ex.percent1RM != null) {
                                   line += ' @${ex.percent1RM}%';
                                 }
                                 return Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: Text(line, style: text.bodySmall),
+                                  child: Text(
+                                    line,
+                                    style: text.bodySmall?.copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
                                 );
                               }),
                             ],

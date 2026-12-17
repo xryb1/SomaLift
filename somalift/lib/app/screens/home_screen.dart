@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../features/exercises/exercises_screen.dart';
 import '../../features/recovery/recovery_screen.dart';
@@ -58,7 +59,10 @@ class _HomeScreenState extends State<HomeScreen> {
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               size: 20,
             ),
-            onPressed: widget.onToggleTheme,
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              widget.onToggleTheme();
+            },
           ),
           const SizedBox(width: 4),
         ],
