@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/exercises/exercises_screen.dart';
 import '../../features/recovery/recovery_screen.dart';
 import '../../features/workouts/workouts_screen.dart';
@@ -26,6 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
   static const List<Widget> _screens = [
+    DashboardScreen(),
     WorkoutsScreen(),
     ExercisesScreen(),
     RecoveryScreen(),
@@ -76,6 +78,11 @@ class _HomeScreenState extends State<HomeScreen> {
           });
         },
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
           NavigationDestination(
             icon: Icon(Icons.fitness_center_outlined),
             selectedIcon: Icon(Icons.fitness_center),
